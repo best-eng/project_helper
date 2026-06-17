@@ -26,7 +26,13 @@ _IDEA_NULLABLE = {"category"}
 
 
 def _apply_changes(
-    entity, changes: dict, editable: set[str], nullable: frozenset[str] = frozenset()
+    entity,
+    changes: dict,
+    editable: set[str],
+    nullable: frozenset[str] = frozenset(),
+    *,
+    required_text: frozenset[str] = frozenset(),
+    nullable_text: frozenset[str] = frozenset(),
 ) -> None:
     unknown = set(changes) - editable
     if unknown:
@@ -35,6 +41,13 @@ def _apply_changes(
         # None on a non-nullable field means "not provided" — skip it.
         if value is None and key not in nullable:
             continue
+        if isinstance(value, str) and (key in required_text or key in nullable_text):
+            value = value.strip()
+            if not value:
+                if key in nullable_text:
+                    value = None
+                else:
+                    raise ValidationError(f"{key} must not be empty")
         setattr(entity, key, value)
 
 
@@ -65,7 +78,13 @@ class UpdateTaskUseCase:
         task = self._tasks.get(user_id, task_id)
         if task is None:
             raise NotFoundError("Task not found")
-        _apply_changes(task, changes, _TASK_EDITABLE, frozenset(_TASK_NULLABLE))
+        _apply_changes(
+            task,
+            changes,
+            _TASK_EDITABLE,
+            frozenset(_TASK_NULLABLE),
+            required_text=frozenset({"title"}),
+        )
         return self._tasks.update(task)
 
 
@@ -102,7 +121,7 @@ class UpdateGoalUseCase:
         goal = self._goals.get(user_id, goal_id)
         if goal is None:
             raise NotFoundError("Goal not found")
-        _apply_changes(goal, changes, _GOAL_EDITABLE)
+        _apply_changes(goal, changes, _GOAL_EDITABLE, required_text=frozenset({"title"}))
         return self._goals.update(goal)
 
 
@@ -139,7 +158,14 @@ class UpdateIdeaUseCase:
         idea = self._ideas.get(user_id, idea_id)
         if idea is None:
             raise NotFoundError("Idea not found")
-        _apply_changes(idea, changes, _IDEA_EDITABLE, frozenset(_IDEA_NULLABLE))
+        _apply_changes(
+            idea,
+            changes,
+            _IDEA_EDITABLE,
+            frozenset(_IDEA_NULLABLE),
+            required_text=frozenset({"title"}),
+            nullable_text=frozenset({"category"}),
+        )
         return self._ideas.update(idea)
 
 

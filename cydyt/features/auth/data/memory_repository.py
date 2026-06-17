@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 
 from cydyt.core.clock import Clock
+from cydyt.core.errors import ConflictError
 from cydyt.core.ids import new_id
 
 from ..domain.entities import User
@@ -25,6 +26,10 @@ class InMemoryAuthRepository(AuthRepository):
 
     def create(self, *, email: str, display_name: str, password_hash: str) -> User:
         with self._lock:
+            # Enforce uniqueness atomically under the lock — the use case's
+            # get_by_email pre-check alone is racy under FastAPI's threadpool.
+            if email in self._email_index:
+                raise ConflictError("Email is already registered")
             user = User(
                 id=new_id(),
                 email=email,

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from tests.helpers import AlwaysFailingAIProvider, ToggleAIProvider, register_user
+from tests.helpers import (
+    AlwaysFailingAIProvider,
+    SucceedThenFailAIProvider,
+    ToggleAIProvider,
+    register_user,
+)
 
 FLAGSHIP = "Нужно снять видео про Rust, позвонить клиенту и придумать контент для TikTok"
 
@@ -87,6 +92,33 @@ def test_reprocess_recovers_a_failed_thought(make_app):
     body = retried.json()
     assert body["thought"]["status"] == "processed"
     assert len(body["tasks"]) >= 1
+
+
+def test_failed_reprocess_clears_stale_enrichment(make_app):
+    # Regression: a thought processed successfully, then a failing reprocess must
+    # leave it as a clean "failed" thought — no stale summary/category/tags and no
+    # extracted entities (brief: "failed with empty extracted entities").
+    client, _ = make_app(ai_provider=SucceedThenFailAIProvider())
+    headers, _ = register_user(client)
+
+    created = client.post(
+        "/thoughts",
+        json={"raw_text": "позвонить клиенту срочно", "source": "text"},
+        headers=headers,
+    ).json()
+    assert created["thought"]["status"] == "processed"
+    assert created["thought"]["summary"]
+    thought_id = created["thought"]["id"]
+
+    failed = client.post(f"/thoughts/{thought_id}/reprocess", headers=headers).json()
+    thought = failed["thought"]
+    assert thought["status"] == "failed"
+    assert thought["summary"] is None
+    assert thought["tags"] == []
+    assert thought["category"] == "uncategorized"
+    assert thought["priority"] == "medium"
+    assert failed["tasks"] == []
+    assert client.get("/tasks", headers=headers).json() == []
 
 
 def test_update_thought_rejects_unknown_field(client):

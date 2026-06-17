@@ -53,6 +53,23 @@ class ToggleAIProvider(AIProvider):
         return self._delegate.extract(raw_text, source)
 
 
+class SucceedThenFailAIProvider(AIProvider):
+    """Succeeds on the first call, fails on every subsequent call.
+
+    Used to exercise reprocess-after-success-that-fails.
+    """
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self._delegate = RuleBasedAIProvider()
+
+    def extract(self, raw_text: str, source: ThoughtSource) -> AIExtraction:
+        self.calls += 1
+        if self.calls == 1:
+            return self._delegate.extract(raw_text, source)
+        raise AIProcessingError("simulated AI failure")
+
+
 class FakeTranscriptionProvider(TranscriptionProvider):
     def __init__(self, text: str = "разобрать входящие письма") -> None:
         self.text = text

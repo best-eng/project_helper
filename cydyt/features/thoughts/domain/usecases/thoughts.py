@@ -75,6 +75,13 @@ class UpdateThoughtUseCase:
                     value = []
                 else:
                     continue
+            if key == "category" and isinstance(value, str):
+                value = value.strip()
+                if not value:
+                    raise ValidationError("category must not be empty")
+            if key == "summary" and isinstance(value, str):
+                # Normalize whitespace-only summary to null rather than storing blanks.
+                value = value.strip() or None
             setattr(thought, key, value)
         thought.updated_at = self._clock.now()
         return self._thoughts.update(thought)

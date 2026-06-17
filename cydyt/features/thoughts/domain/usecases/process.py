@@ -62,6 +62,14 @@ class _Enricher:
             extraction = self._ai.extract(thought.raw_text, thought.source)
             tasks, goals, ideas = self._materialize(thought, extraction)
         except AIProcessingError:
+            # A failed thought must look unprocessed: no stale summary/tags/category
+            # from an earlier successful run, and no extracted entities. This matches
+            # the brief's "save with status=failed and empty extracted entities" and
+            # keeps a reprocess-after-success-that-fails consistent.
+            thought.summary = None
+            thought.tags = []
+            thought.category = "uncategorized"
+            thought.priority = Priority.MEDIUM
             thought.status = ThoughtStatus.FAILED
             thought.updated_at = self._clock.now()
             self._thoughts.update(thought)
@@ -86,40 +94,45 @@ class _Enricher:
         self, thought: Thought, extraction: AIExtraction
     ) -> tuple[list[Task], list[Goal], list[Idea]]:
         now = self._clock.now()
+        # Trim titles and drop any empty ones — never persist a titleless entity,
+        # even if a misbehaving AI provider returns one.
         tasks = [
             Task(
                 id=new_id(),
                 user_id=thought.user_id,
                 thought_id=thought.id,
-                title=t.title,
+                title=title,
                 status=TaskStatus.OPEN,
                 priority=t.priority,
                 due_date=t.due_date,
                 created_at=now,
             )
             for t in extraction.tasks
+            if (title := t.title.strip())
         ]
         goals = [
             Goal(
                 id=new_id(),
                 user_id=thought.user_id,
                 thought_id=thought.id,
-                title=g.title,
+                title=title,
                 status=GoalStatus.ACTIVE,
                 created_at=now,
             )
             for g in extraction.goals
+            if (title := g.title.strip())
         ]
         ideas = [
             Idea(
                 id=new_id(),
                 user_id=thought.user_id,
                 thought_id=thought.id,
-                title=i.title,
+                title=title,
                 category=i.category,
                 created_at=now,
             )
             for i in extraction.ideas
+            if (title := i.title.strip())
         ]
         return tasks, goals, ideas
 
