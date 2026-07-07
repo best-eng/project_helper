@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Калькулятор навеса — 3D конфигуратор (прототип)</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Навес <span>3D-конфигуратор</span></div>
+    <div class="preset-row">
+      <span class="preset-label">Пресет:</span>
+      <button class="preset" data-preset="lightweight">Лёгкий</button>
+      <button class="preset" data-preset="standard">Стандарт</button>
+      <button class="preset" data-preset="reinforced">Усиленный</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Панель параметров -->
+    <aside class="panel" id="panel">
+      <section class="group">
+        <h3>Габариты</h3>
+        <label class="ctrl">Длина, мм <output id="o_length"></output>
+          <input type="range" id="length" min="3000" max="12000" step="500" value="6000"></label>
+        <label class="ctrl">Ширина, мм <output id="o_width"></output>
+          <input type="range" id="width" min="3000" max="9000" step="500" value="4000"></label>
+        <label class="ctrl">Высота колонны, мм <output id="o_height"></output>
+          <input type="range" id="height" min="2000" max="4000" step="100" value="2400"></label>
+        <label class="ctrl">Подъём ската, мм <output id="o_roofRise"></output>
+          <input type="range" id="roofRise" min="200" max="2000" step="100" value="800"></label>
+      </section>
+
+      <section class="group">
+        <h3>Шаги конструкции</h3>
+        <label class="ctrl">Шаг колонн, мм <output id="o_columnDistance"></output>
+          <input type="range" id="columnDistance" min="1500" max="4000" step="100" value="3000"></label>
+        <label class="ctrl">Шаг ферм, мм <output id="o_stepFerms"></output>
+          <input type="range" id="stepFerms" min="1000" max="3000" step="100" value="1500"></label>
+        <label class="ctrl">Шаг обрешётки, мм <output id="o_stepScreed"></output>
+          <input type="range" id="stepScreed" min="300" max="1200" step="50" value="800"></label>
+      </section>
+
+      <section class="group">
+        <h3>Материалы каркаса</h3>
+        <label class="sel">Колонны <select id="post"></select></label>
+        <label class="sel">Прогоны <select id="beam"></select></label>
+        <label class="sel">Фермы <select id="ferm"></select></label>
+        <label class="sel">Заполнение ферм <select id="fermFilling"></select></label>
+        <label class="sel">Обрешётка <select id="screed"></select></label>
+        <label class="sel">Цвет металла <select id="metalColor"></select></label>
+      </section>
+
+      <section class="group">
+        <h3>Кровля</h3>
+        <label class="sel">Тип кровли <select id="roofType"></select></label>
+        <label class="sel">Материал <select id="roofMaterial"></select></label>
+        <label class="sel">Цвет <select id="roofColor"></select></label>
+      </section>
+
+      <section class="group">
+        <h3>Услуги</h3>
+        <label class="check"><input type="checkbox" id="installation" checked> Монтаж на объекте</label>
+        <label class="ctrl">Доставка, км <output id="o_deliveryKm"></output>
+          <input type="range" id="deliveryKm" min="0" max="300" step="10" value="30"></label>
+      </section>
+    </aside>
+
+    <!-- 3D -->
+    <section class="viewport">
+      <canvas id="scene"></canvas>
+      <div class="view-tools">
+        <button id="fitBtn" title="Вписать в кадр">⤢ По центру</button>
+        <button id="shotBtn" title="Скриншот">📷 Скриншот</button>
+      </div>
+      <div class="price-badge">
+        <span class="price-label">Итого</span>
+        <span class="price-value" id="badgePrice">—</span>
+      </div>
+    </section>
+
+    <!-- Смета -->
+    <aside class="results">
+      <div class="result-block">
+        <h3>Спецификация</h3>
+        <ul class="spec" id="specList"></ul>
+      </div>
+      <div class="result-block">
+        <h3>Смета</h3>
+        <ul class="spec estimate" id="estimateList"></ul>
+      </div>
+      <div class="totals" id="totals"></div>
+      <p class="disclaimer">Цены ориентировочные (демо). Реальные значения подставляются из прайса в <code>js/data.js</code>.</p>
+    </aside>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
