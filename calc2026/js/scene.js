@@ -1,17 +1,17 @@
 // ============================================================================
 //  scene.js — параметрическая 3D-модель навеса (three.js)
-//  Строит колонны, прогоны, фермы с решёткой, обрешётку и кровлю
-//  из тех же параметров, что идут в расчёт.
+//  Форма крыши берётся из shapes.js (арочная / скатные / двускатная).
 // ============================================================================
 
 import * as THREE from './vendor/three/three.module.min.js';
 import { OrbitControls } from './vendor/three/controls/OrbitControls.js';
 import { DATA } from './data.js';
+import { shapeModel } from './shapes.js';
 
 let renderer, scene, camera, controls, frameGroup, roofGroup;
 let metalMat;
 
-const mm2u = (v) => (Number(v) || 0) / 1000; // мм → метры (1 unit = 1 м)
+const mm2u = (v) => (Number(v) || 0) / 1000;
 
 export function initScene(canvas) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -28,21 +28,16 @@ export function initScene(canvas) {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.target.set(0, 1.5, 0);
-  // экспорт для совместимости со стилем оригинала (camera/controls в window)
   window.camera = camera; window.controls = controls; window.scene = scene; window.renderer = renderer;
 
-  // Свет
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.9);
-  scene.add(hemi);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.9));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(8, 14, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
-  sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
+  Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 });
   scene.add(sun);
 
-  // Земля
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(40, 64),
     new THREE.MeshStandardMaterial({ color: 0xdfe6ec, roughness: 1 })
@@ -50,8 +45,7 @@ export function initScene(canvas) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-  const grid = new THREE.GridHelper(40, 40, 0xc2ccd4, 0xd6dee4);
-  scene.add(grid);
+  scene.add(new THREE.GridHelper(40, 40, 0xc2ccd4, 0xd6dee4));
 
   metalMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, metalness: 0.6, roughness: 0.45 });
   frameGroup = new THREE.Group();
@@ -66,7 +60,7 @@ export function initScene(canvas) {
 function onResize() {
   const el = renderer.domElement;
   const w = el.clientWidth, h = el.clientHeight;
-  if (w === 0 || h === 0) return;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -78,38 +72,57 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// Прямоугольная балка между двумя точками
+// Балка (короб) между двумя точками
 function beamBetween(a, b, w, h, mat) {
-  const dir = new THREE.Vector3().subVectors(b, a);
-  const len = dir.length();
+  const len = a.distanceTo(b);
   if (len < 1e-4) return null;
-  const geo = new THREE.BoxGeometry(w, h, len);
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), mat);
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.position.copy(a).add(b).multiplyScalar(0.5);
   mesh.lookAt(b);
   return mesh;
 }
 
-// сечение профиля (для толщины балок в 3D), м
+// сечение профиля (толщина в 3D), м
 function section(key) {
   const m = String(key).split('*');
   const a = Number(m[1]) || 40, b = Number(m[2]) || a;
   return { w: Math.max(a, b) / 1000, h: Math.min(a, b) / 1000 };
 }
 
+// Кровля как поверхность, повторяющая профиль (арка/скат/двускат)
+function roofRibbon(m, x0, L, yOffset, samples = 40) {
+  const pos = [];
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples;
+    const z = m.z0 + m.W * t;
+    const y = m.yAt(t) + yOffset;
+    pos.push([x0, y, z], [x0 + L, y, z]);
+  }
+  const vertices = [], normals = [];
+  const flat = pos.flat();
+  const idx = [];
+  for (let i = 0; i < samples; i++) {
+    const a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
+    idx.push(a, b, c, c, b, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function updateScene(p, colors) {
   if (!scene) return;
   frameGroup.clear();
   roofGroup.clear();
-
   metalMat.color.set(colors.metal || '#1a1a1d');
 
   const L = mm2u(p.length);
-  const W = mm2u(p.width);
-  const H = mm2u(p.height);
-  const rise = mm2u(p.roofRise);
-  const x0 = -L / 2, z0 = -W / 2;
+  const m = shapeModel(p);
+  const { W, z0 } = m;
+  const x0 = -L / 2;
 
   const rows = Math.max(2, Math.round(L / mm2u(p.columnDistance)) + 1);
   const fermsCount = Math.max(2, Math.round(L / mm2u(p.stepFerms)) + 1);
@@ -120,70 +133,59 @@ export function updateScene(p, colors) {
   const fermSec = section(p.ferm);
   const scrSec = section(p.screed);
 
-  const yLow = H, yHigh = H + rise; // высокая сторона — задняя (z = z0+W)
-
-  // --- Колонны ---
+  // --- Колонны (перед z0 высотой postFront, зад z0+W высотой postBack) ---
   for (let i = 0; i < rows; i++) {
     const x = x0 + (L * i) / (rows - 1);
-    addPost(x, z0, yLow, postSec);
-    addPost(x, z0 + W, yHigh, postSec);
+    addPost(x, z0, m.postFront, postSec);
+    addPost(x, z0 + W, m.postBack, postSec);
   }
   function addPost(x, z, top, sec) {
-    const geo = new THREE.BoxGeometry(sec.w, top, sec.h);
-    const m = new THREE.Mesh(geo, metalMat);
-    m.castShadow = true; m.position.set(x, top / 2, z);
-    frameGroup.add(m);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sec.w, top, sec.h), metalMat);
+    mesh.castShadow = true; mesh.position.set(x, top / 2, z);
+    frameGroup.add(mesh);
   }
 
-  // --- Прогоны (по верху колонн, вдоль длины) ---
-  addBeamLine(z0, yLow, beamSec);
-  addBeamLine(z0 + W, yHigh, beamSec);
-  function addBeamLine(z, y, sec) {
-    const a = new THREE.Vector3(x0, y, z);
-    const b = new THREE.Vector3(x0 + L, y, z);
-    const m = beamBetween(a, b, sec.w, sec.h, metalMat);
-    if (m) frameGroup.add(m);
-  }
+  // --- Прогоны (по краям крыши вдоль длины) ---
+  [0, 1].forEach(edge => {
+    const y = m.yAt(edge), z = z0 + W * edge;
+    const mesh = beamBetween(new THREE.Vector3(x0, y, z), new THREE.Vector3(x0 + L, y, z), beamSec.w, beamSec.h, metalMat);
+    if (mesh) frameGroup.add(mesh);
+  });
 
-  // --- Фермы (поперёк, по скату) с решёткой ---
-  const fermH = 0.35; // высота фермы, м
+  // --- Фермы (по профилю формы) ---
+  const M = 14; // сегментов пояса
   for (let i = 0; i < fermsCount; i++) {
     const x = x0 + (L * i) / (fermsCount - 1);
-    addFerm(x, fermSec, fermH, purlins);
+    addFerm(x);
   }
-  function addFerm(x, sec, fh, nWeb) {
-    const front = new THREE.Vector3(x, yLow, z0);
-    const back = new THREE.Vector3(x, yHigh, z0 + W);
+  function addFerm(x) {
+    const topPts = [], botPts = [];
+    for (let k = 0; k <= M; k++) {
+      const t = k / M, z = z0 + W * t;
+      topPts.push(new THREE.Vector3(x, m.yAt(t), z));
+      if (m.bottomYAt) botPts.push(new THREE.Vector3(x, m.bottomYAt(t), z));
+    }
     // верхний пояс
-    frameGroup.add(beamBetween(front, back, sec.w, sec.h, metalMat));
-    // нижний пояс
-    const frontB = front.clone().setY(yLow - fh);
-    const backB = back.clone().setY(yHigh - fh);
-    frameGroup.add(beamBetween(frontB, backB, sec.w, sec.h, metalMat));
-    // решётка (вертикали + диагонали)
-    const steps = Math.max(2, nWeb);
-    let prevTop = front, prevBot = frontB;
-    for (let k = 1; k <= steps; k++) {
-      const t = k / steps;
-      const top = new THREE.Vector3().lerpVectors(front, back, t);
-      const bot = new THREE.Vector3().lerpVectors(frontB, backB, t);
-      frameGroup.add(beamBetween(top, bot, sec.h * 0.8, sec.h * 0.8, metalMat));       // вертикаль
-      frameGroup.add(beamBetween(prevBot, top, sec.h * 0.7, sec.h * 0.7, metalMat));   // диагональ
-      prevTop = top; prevBot = bot;
+    for (let k = 0; k < M; k++) frameGroup.add(beamBetween(topPts[k], topPts[k + 1], fermSec.w, fermSec.h, metalMat));
+    if (m.bottomYAt) {
+      // нижний пояс
+      for (let k = 0; k < M; k++) frameGroup.add(beamBetween(botPts[k], botPts[k + 1], fermSec.w, fermSec.h, metalMat));
+      // решётка: вертикали + диагонали
+      const web = fermSec.h * 0.7;
+      for (let k = 0; k <= M; k++) {
+        if (topPts[k].y - botPts[k].y > 0.02) frameGroup.add(beamBetween(topPts[k], botPts[k], web, web, metalMat));
+        if (k < M) frameGroup.add(beamBetween(botPts[k], topPts[k + 1], web, web, metalMat));
+      }
     }
   }
 
-  // --- Обрешётка (вдоль длины, по верху ферм) ---
+  // --- Обрешётка (вдоль длины, поверх профиля) ---
   for (let j = 0; j < purlins; j++) {
-    const t = j / (purlins - 1);
-    const y = yLow + (yHigh - yLow) * t;
-    const z = z0 + W * t;
-    const a = new THREE.Vector3(x0, y + fermSec.h / 2, z);
-    const b = new THREE.Vector3(x0 + L, y + fermSec.h / 2, z);
-    frameGroup.add(beamBetween(a, b, scrSec.h, scrSec.h, metalMat));
+    const t = j / (purlins - 1), z = z0 + W * t, y = m.yAt(t) + fermSec.h / 2;
+    frameGroup.add(beamBetween(new THREE.Vector3(x0, y, z), new THREE.Vector3(x0 + L, y, z), scrSec.h, scrSec.h, metalMat));
   }
 
-  // --- Кровля (наклонная плоскость) ---
+  // --- Кровля (поверхность по профилю) ---
   const roofType = DATA.roofTypes[p.roofType];
   const transparent = !!roofType?.transparent;
   const roofColor = (colors.roof === 'transparent') ? '#bfe3ea' : (colors.roof || '#363d43');
@@ -191,27 +193,22 @@ export function updateScene(p, colors) {
     color: roofColor,
     metalness: transparent ? 0.0 : 0.35,
     roughness: transparent ? 0.1 : 0.6,
-    transparent: transparent,
-    opacity: transparent ? 0.45 : 1,
+    transparent, opacity: transparent ? 0.45 : 1,
     side: THREE.DoubleSide,
   });
-  const slant = Math.sqrt(W * W + rise * rise);
-  const roof = new THREE.Mesh(new THREE.PlaneGeometry(L, slant), roofMat);
+  const roof = new THREE.Mesh(roofRibbon(m, x0, L, fermSec.h + 0.02), roofMat);
   roof.receiveShadow = true; roof.castShadow = !transparent;
-  // позиционируем плоскость по скату
-  roof.position.set(0, (yLow + yHigh) / 2 + fermSec.h, 0);
-  roof.rotation.x = -Math.PI / 2 + Math.atan2(rise, W);
   roofGroup.add(roof);
 
-  // авто-подгонка цели камеры
-  controls.target.set(0, (yLow + yHigh) / 2, 0);
+  controls.target.set(0, (m.postFront + m.postBack) / 2 + 0.4, 0);
 }
 
-// вписать камеру в габарит (кнопка «по центру»)
 export function fitView(p) {
-  const L = mm2u(p.length), W = mm2u(p.width), H = mm2u(p.height) + mm2u(p.roofRise);
-  const r = Math.max(L, W, H) * 1.3;
-  camera.position.set(r * 0.8, H * 0.9 + 3, r);
-  controls.target.set(0, H / 2, 0);
+  const L = mm2u(p.length);
+  const m = shapeModel(p);
+  const top = Math.max(m.postFront, m.postBack) + 0.6;
+  const r = Math.max(L, m.W, top) * 1.35;
+  camera.position.set(r * 0.75, top * 0.9 + 2.5, r);
+  controls.target.set(0, top / 2, 0);
   controls.update();
 }

@@ -1,27 +1,26 @@
 // ============================================================================
 //  calc.js — расчёт спецификации и сметы (аналог серверного calcServer.php)
-//  Вся математика прозрачна и живёт здесь. Цены берутся из data.js.
+//  Вся математика прозрачна и живёт здесь. Цены берутся из data.js,
+//  геометрия формы крыши — из shapes.js.
 // ============================================================================
 
 import { DATA } from './data.js';
+import { shapeModel } from './shapes.js';
 
 const kgPerM = (key) => DATA.profiles[key]?.kgPerM ?? 0;
 const mm2m   = (v) => (Number(v) || 0) / 1000;
 
 // params: {
-//   length, width, height, roofRise   — мм
-//   columnDistance, stepFerms, stepScreed, stepSupports — мм
-//   post, beam, ferm, screed          — ключи профилей
-//   fermFilling                       — ключ решётки
-//   roofType, roofMaterial            — ключ типа + значение материала
-//   installation (bool), deliveryKm   — доставка
+//   shape, length, width, height, roofRise, archPercent  — форма и мм
+//   columnDistance, stepFerms, stepScreed — мм
+//   post, beam, ferm, screed, fermFilling — материалы каркаса
+//   roofType, roofMaterial                — кровля
+//   installation (bool), deliveryKm       — услуги
 // }
 export function calcEstimate(p) {
   const L = mm2m(p.length);          // длина, м
-  const W = mm2m(p.width);           // ширина (пролёт фермы), м
-  const H = mm2m(p.height);          // высота колонны (низкая сторона), м
-  const rise = mm2m(p.roofRise);     // подъём ската, м
-  const slant = Math.sqrt(W * W + rise * rise); // длина ската / фермы, м
+  const m = shapeModel(p);           // геометрия формы
+  const W = m.W;
 
   // --- Количество элементов ------------------------------------------------
   const rows = Math.max(2, Math.round(L / mm2m(p.columnDistance)) + 1); // рядов колонн вдоль длины
@@ -30,14 +29,12 @@ export function calcEstimate(p) {
   const purlins = Math.max(2, Math.round(W / mm2m(p.stepScreed)) + 1);  // обрешётка поперёк ската
 
   // --- Длина металла по типам (м) ------------------------------------------
-  // Колонны: низкая сторона H, высокая H+rise
-  const postLenTotal = rows * (H + (H + rise)); // сумма высот с двух сторон
-  // Прогоны (балки) по верху с двух сторон
-  const beamLenTotal = 2 * L;
-  // Фермы: пролёт slant × коэффициент заполнения решётки
-  const fillFactor = DATA.fermFilling[p.fermFilling]?.factor ?? 2.9;
-  const fermLenTotal = fermsCount * slant * fillFactor;
-  // Обрешётка вдоль длины
+  const postLenTotal = rows * (m.postFront + m.postBack); // сумма высот колонн с двух сторон
+  const beamLenTotal = 2 * L;                              // прогоны по верху с двух сторон
+  const fillFactor = m.shape.truss
+    ? (DATA.fermFilling[p.fermFilling]?.factor ?? 2.9)
+    : 1.15;                                                // прямой скат — почти без решётки
+  const fermLenTotal = fermsCount * m.roofLen * fillFactor;
   const screedLenTotal = purlins * L;
 
   // --- Вес металла (кг) ----------------------------------------------------
@@ -48,13 +45,13 @@ export function calcEstimate(p) {
   const frameWeight = wPosts + wBeams + wFerms + wScreed;
 
   // --- Площадь кровли (м²) -------------------------------------------------
-  const roofArea = L * slant;
-  const groundArea = L * W; // площадь застройки (в плане)
+  const roofArea = L * m.roofLen;   // по профилю крыши (арка/скат длиннее плана)
+  const groundArea = L * W;         // площадь застройки (в плане)
 
   // --- Стоимость материалов ------------------------------------------------
   const R = DATA.rates;
   const roofType = DATA.roofTypes[p.roofType];
-  const roofMat  = roofType?.materials.find(m => m.value === p.roofMaterial) ?? roofType?.materials[0];
+  const roofMat  = roofType?.materials.find(x => x.value === p.roofMaterial) ?? roofType?.materials[0];
   const roofPricePerM2 = roofMat?.pricePerM2 ?? 0;
 
   const frameMaterial = frameWeight * R.steelPerKg;
@@ -73,7 +70,7 @@ export function calcEstimate(p) {
   // --- Итоги ---------------------------------------------------------------
   const net = materialsTotal + production + installation + delivery;
   const total = net * (1 + R.markup);
-  const discount = 0; // задел под скидку
+  const discount = 0;
   const finalTotal = total - discount;
 
   return {
@@ -95,14 +92,9 @@ export function calcEstimate(p) {
       { name: 'Доставка', qty: Number(p.deliveryKm) || 0, unit: 'км', cost: delivery },
     ],
     total: {
-      groundArea,
-      roofArea,
-      frameWeight,
+      groundArea, roofArea, frameWeight,
       posts, fermsCount, purlins,
-      materialsTotal,
-      production,
-      installation,
-      delivery,
+      materialsTotal, production, installation, delivery,
       pricePerM2: groundArea > 0 ? finalTotal / groundArea : 0,
       totalCost: total,
       discount,

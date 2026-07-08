@@ -21,15 +21,23 @@
     <!-- Панель параметров -->
     <aside class="panel" id="panel">
       <section class="group">
+        <h3>Форма навеса</h3>
+        <div class="shapes" id="shapes"></div>
+      </section>
+
+      <section class="group">
         <h3>Габариты</h3>
         <label class="ctrl">Длина, мм <output id="o_length"></output>
-          <input type="range" id="length" min="3000" max="12000" step="500" value="6000"></label>
+          <input type="range" id="length" min="3000" max="20000" step="500" value="6000"></label>
         <label class="ctrl">Ширина, мм <output id="o_width"></output>
-          <input type="range" id="width" min="3000" max="9000" step="500" value="4000"></label>
-        <label class="ctrl">Высота колонны, мм <output id="o_height"></output>
+          <input type="range" id="width" min="3000" max="10000" step="500" value="4000"></label>
+        <label class="ctrl">Высота столбов, мм <output id="o_height"></output>
           <input type="range" id="height" min="2000" max="4000" step="100" value="2400"></label>
-        <label class="ctrl">Подъём ската, мм <output id="o_roofRise"></output>
-          <input type="range" id="roofRise" min="200" max="2000" step="100" value="800"></label>
+        <label class="ctrl"><span id="shapeParamLabel">Высота скатов, мм</span> <output id="o_shapeParam"></output>
+          <input type="range" id="shapeParam" min="200" max="2500" step="100" value="800"></label>
+        <!-- источники данных для расчёта (обновляются из shapeParam) -->
+        <input type="hidden" id="roofRise" value="800">
+        <input type="hidden" id="archPercent" value="50">
       </section>
 
       <section class="group">

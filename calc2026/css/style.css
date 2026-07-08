@@ -60,6 +60,21 @@ body {
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 
+/* Shape selector */
+.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shape-btn {
+  border: 2px solid var(--line); background: #fff; border-radius: 10px;
+  padding: 6px 4px 4px; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; gap: 3px; transition: border-color .15s, box-shadow .15s;
+}
+.shape-btn svg { width: 100%; height: 34px; }
+.shape-btn span { font-size: 10px; line-height: 1.1; text-align: center; color: var(--muted); }
+.shape-btn:hover { border-color: #cbd5e1; }
+.shape-btn.active { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+.shape-btn.active span { color: var(--accent); font-weight: 700; }
+.shape-btn svg .frame { stroke: #1b2733; stroke-width: 6; fill: none; stroke-linejoin: round; }
+.shape-btn svg .roofline { stroke: #e11d48; stroke-width: 5; fill: none; }
+
 /* Viewport */
 .viewport { position: relative; min-width: 0; }
 #scene { width: 100%; height: 100%; display: block; }
