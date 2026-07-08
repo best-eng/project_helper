@@ -51,6 +51,7 @@ export function initScene(canvas) {
   frameGroup = new THREE.Group();
   roofGroup = new THREE.Group();
   scene.add(frameGroup, roofGroup);
+  window.frameGroup = frameGroup; window.roofGroup = roofGroup; // для отладки/тестов
 
   window.addEventListener('resize', onResize);
   onResize();
