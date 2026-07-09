@@ -3,106 +3,155 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Калькулятор навеса — 3D конфигуратор (прототип)</title>
+  <title>Калькулятор навеса — 3D конфигуратор</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">Навес <span>3D-конфигуратор</span></div>
-    <div class="preset-row">
-      <span class="preset-label">Пресет:</span>
-      <button class="preset" data-preset="lightweight">Лёгкий</button>
-      <button class="preset" data-preset="standard">Стандарт</button>
-      <button class="preset" data-preset="reinforced">Усиленный</button>
-    </div>
-  </header>
+  <div class="calc">
+    <!-- ЛЕВАЯ ПАНЕЛЬ ПАРАМЕТРОВ -->
+    <aside class="params" id="panel">
 
-  <main class="layout">
-    <!-- Панель параметров -->
-    <aside class="panel" id="panel">
-      <section class="group">
-        <h3>Форма навеса</h3>
+      <section class="block">
+        <h3 class="block-title">Форма навеса</h3>
         <div class="shapes" id="shapes"></div>
       </section>
 
-      <section class="group">
-        <h3>Габариты</h3>
-        <label class="ctrl">Длина, мм <output id="o_length"></output>
-          <input type="range" id="length" min="3000" max="20000" step="500" value="6000"></label>
-        <label class="ctrl">Ширина, мм <output id="o_width"></output>
-          <input type="range" id="width" min="3000" max="10000" step="500" value="4000"></label>
-        <label class="ctrl">Высота столбов, мм <output id="o_height"></output>
-          <input type="range" id="height" min="2000" max="4000" step="100" value="2400"></label>
-        <label class="ctrl"><span id="shapeParamLabel">Высота скатов, мм</span> <output id="o_shapeParam"></output>
-          <input type="range" id="shapeParam" min="200" max="2500" step="100" value="800"></label>
-        <!-- источники данных для расчёта (обновляются из shapeParam) -->
+      <section class="block">
+        <div class="dims">
+          <div class="dim">
+            <div class="dim-head"><span>Длина, м</span><span class="hint">до 20 м</span></div>
+            <div class="dim-row">
+              <input type="number" id="lengthNum" min="3" max="20" step="0.5" value="6">
+              <input type="range" id="length" min="3" max="20" step="0.5" value="6">
+            </div>
+          </div>
+          <div class="dim">
+            <div class="dim-head"><span>Ширина, м</span><span class="hint">до 10 м</span></div>
+            <div class="dim-row">
+              <input type="number" id="widthNum" min="3" max="10" step="0.5" value="4">
+              <input type="range" id="width" min="3" max="10" step="0.5" value="4">
+            </div>
+          </div>
+          <div class="dim">
+            <div class="dim-head"><span>Высота столбов, мм</span><span class="hint">до 4000 мм</span></div>
+            <div class="dim-row">
+              <input type="number" id="heightNum" min="2000" max="4000" step="100" value="2400">
+              <input type="range" id="height" min="2000" max="4000" step="100" value="2400">
+            </div>
+          </div>
+          <div class="dim">
+            <div class="dim-head"><span id="shapeParamLabel">Высота скатов, мм</span><span class="hint" id="shapeParamHint"></span></div>
+            <div class="dim-row">
+              <input type="number" id="shapeParamNum" min="200" max="2500" step="100" value="800">
+              <input type="range" id="shapeParam" min="200" max="2500" step="100" value="800">
+            </div>
+          </div>
+        </div>
+        <!-- источники для расчёта -->
         <input type="hidden" id="roofRise" value="800">
         <input type="hidden" id="archPercent" value="50">
       </section>
 
-      <section class="group">
-        <h3>Шаги конструкции</h3>
-        <label class="ctrl">Шаг колонн, мм <output id="o_columnDistance"></output>
-          <input type="range" id="columnDistance" min="1500" max="4000" step="100" value="3000"></label>
-        <label class="ctrl">Шаг ферм, мм <output id="o_stepFerms"></output>
-          <input type="range" id="stepFerms" min="1000" max="3000" step="100" value="1500"></label>
-        <label class="ctrl">Шаг обрешётки, мм <output id="o_stepScreed"></output>
-          <input type="range" id="stepScreed" min="300" max="1200" step="50" value="800"></label>
+      <!-- Пресеты -->
+      <section class="block">
+        <h3 class="block-title">Готовые решения</h3>
+        <div class="presets">
+          <button class="preset" data-preset="lightweight">Лёгкий</button>
+          <button class="preset" data-preset="standard">Стандарт</button>
+          <button class="preset" data-preset="reinforced">Усиленный</button>
+        </div>
       </section>
 
-      <section class="group">
-        <h3>Материалы каркаса</h3>
-        <label class="sel">Колонны <select id="post"></select></label>
-        <label class="sel">Прогоны <select id="beam"></select></label>
-        <label class="sel">Фермы <select id="ferm"></select></label>
-        <label class="sel">Заполнение ферм <select id="fermFilling"></select></label>
-        <label class="sel">Обрешётка <select id="screed"></select></label>
-        <label class="sel">Цвет металла <select id="metalColor"></select></label>
+      <!-- Аккордеон: параметры навеса -->
+      <section class="acc open">
+        <button class="acc-head" type="button">Уточнение параметров навеса <span class="chev"></span></button>
+        <div class="acc-body">
+          <label class="ctrl">Шаг колонн, мм <output id="o_columnDistance"></output>
+            <input type="range" id="columnDistance" min="1500" max="4000" step="100" value="3000"></label>
+          <label class="ctrl">Шаг ферм, мм <output id="o_stepFerms"></output>
+            <input type="range" id="stepFerms" min="1000" max="3000" step="100" value="1500"></label>
+          <label class="ctrl">Шаг обрешётки, мм <output id="o_stepScreed"></output>
+            <input type="range" id="stepScreed" min="300" max="1200" step="50" value="800"></label>
+          <label class="sel">Заполнение ферм <select id="fermFilling"></select></label>
+        </div>
       </section>
 
-      <section class="group">
-        <h3>Кровля</h3>
-        <label class="sel">Тип кровли <select id="roofType"></select></label>
-        <label class="sel">Материал <select id="roofMaterial"></select></label>
-        <label class="sel">Цвет <select id="roofColor"></select></label>
+      <!-- Аккордеон: каркас -->
+      <section class="acc">
+        <button class="acc-head" type="button">Уточнение параметров каркаса <span class="chev"></span></button>
+        <div class="acc-body">
+          <label class="sel">Колонны <select id="post"></select></label>
+          <label class="sel">Прогоны <select id="beam"></select></label>
+          <label class="sel">Фермы <select id="ferm"></select></label>
+          <label class="sel">Обрешётка <select id="screed"></select></label>
+          <label class="sel">Цвет металлоконструкции <select id="metalColor"></select></label>
+        </div>
       </section>
 
-      <section class="group">
-        <h3>Услуги</h3>
-        <label class="check"><input type="checkbox" id="installation" checked> Монтаж на объекте</label>
-        <label class="ctrl">Доставка, км <output id="o_deliveryKm"></output>
-          <input type="range" id="deliveryKm" min="0" max="300" step="10" value="30"></label>
+      <!-- Аккордеон: кровля -->
+      <section class="acc open">
+        <button class="acc-head" type="button">Кровля <span class="chev"></span></button>
+        <div class="acc-body">
+          <label class="sel">Тип кровли <select id="roofType"></select></label>
+          <label class="sel">Материал <select id="roofMaterial"></select></label>
+          <label class="sel">Цвет кровли <select id="roofColor"></select></label>
+        </div>
+      </section>
+
+      <!-- Аккордеон: услуги -->
+      <section class="acc open">
+        <button class="acc-head" type="button">Услуги <span class="chev"></span></button>
+        <div class="acc-body">
+          <label class="check"><input type="checkbox" id="installation" checked> Монтаж на объекте</label>
+          <label class="ctrl">Доставка, км <output id="o_deliveryKm"></output>
+            <input type="range" id="deliveryKm" min="0" max="300" step="10" value="30"></label>
+        </div>
       </section>
     </aside>
 
-    <!-- 3D -->
-    <section class="viewport">
-      <canvas id="scene"></canvas>
-      <div class="view-tools">
-        <button id="fitBtn" title="Вписать в кадр">⤢ По центру</button>
-        <button id="shotBtn" title="Скриншот">📷 Скриншот</button>
+    <!-- ПРАВАЯ ОБЛАСТЬ: цена + 3D -->
+    <section class="stage">
+      <div class="stage-top">
+        <div class="price" id="badgePrice">—</div>
+        <div class="actions">
+          <button class="btn-order" id="orderBtn">Сделать заказ</button>
+          <button class="btn-save" id="saveBtn">Сохранить расчёт</button>
+        </div>
       </div>
-      <div class="price-badge">
-        <span class="price-label">Итого</span>
-        <span class="price-value" id="badgePrice">—</span>
+
+      <div class="viewport" id="viewport">
+        <div class="watermark" id="watermark"></div>
+        <canvas id="scene"></canvas>
+        <div class="view-tools">
+          <button id="fitBtn" title="Вписать в кадр">⤢</button>
+          <button id="fullscreenBtn" title="На весь экран">⛶</button>
+        </div>
+      </div>
+
+      <div class="stage-bottom">
+        <span class="hint360"><b>360°</b> Зажмите ЛКМ для вращения, колесо мыши — приближение</span>
+        <button class="detail-link" id="detailBtn">Подробная смета →</button>
       </div>
     </section>
+  </div>
 
-    <!-- Смета -->
-    <aside class="results">
-      <div class="result-block">
-        <h3>Спецификация</h3>
-        <ul class="spec" id="specList"></ul>
-      </div>
-      <div class="result-block">
-        <h3>Смета</h3>
-        <ul class="spec estimate" id="estimateList"></ul>
-      </div>
+  <!-- ВЫДВИЖНАЯ СМЕТА -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head">
+      <h2>Смета</h2>
+      <button class="drawer-close" id="drawerClose">✕</button>
+    </div>
+    <div class="drawer-body">
+      <h3 class="block-title">Спецификация</h3>
+      <ul class="spec" id="specList"></ul>
+      <h3 class="block-title">Смета</h3>
+      <ul class="spec estimate" id="estimateList"></ul>
       <div class="totals" id="totals"></div>
-      <p class="disclaimer">Цены ориентировочные (демо). Реальные значения подставляются из прайса в <code>js/data.js</code>.</p>
-    </aside>
-  </main>
+      <p class="disclaimer">Цены ориентировочные (демо). Реальные значения — в <code>js/data.js</code>.</p>
+    </div>
+  </aside>
 
   <script type="module" src="js/app.js"></script>
 </body>

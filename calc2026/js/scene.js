@@ -14,13 +14,14 @@ let metalMat;
 const mm2u = (v) => (Number(v) || 0) / 1000;
 
 export function initScene(canvas) {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x000000, 0); // прозрачный фон — под ним виден водяной знак
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xeef2f6);
+  scene.background = null;
 
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
   camera.position.set(10, 7, 12);
@@ -38,14 +39,14 @@ export function initScene(canvas) {
   Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 });
   scene.add(sun);
 
+  // прозрачный «ловец теней» — на фоне виден водяной знак, как в референсе
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(40, 64),
-    new THREE.MeshStandardMaterial({ color: 0xdfe6ec, roughness: 1 })
+    new THREE.CircleGeometry(60, 64),
+    new THREE.ShadowMaterial({ opacity: 0.16 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-  scene.add(new THREE.GridHelper(40, 40, 0xc2ccd4, 0xd6dee4));
 
   metalMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, metalness: 0.6, roughness: 0.45 });
   frameGroup = new THREE.Group();

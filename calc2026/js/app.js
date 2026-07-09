@@ -12,7 +12,6 @@ const fmt = (n) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).
 
 let currentShape = 'arch';
 
-// --- Иконки форм (мини-SVG) --------------------------------------------------
 const SHAPE_ICONS = {
   arch:          '<path class="frame" d="M14 27 V48 M86 27 V48"/><path class="frame" d="M14 31 Q50 12 86 31"/><path class="roofline" d="M14 27 Q50 3 86 27"/>',
   archSlope:     '<path class="frame" d="M14 40 V48 M86 13 V48"/><path class="frame" d="M14 42 Q52 22 86 17"/><path class="roofline" d="M14 40 Q52 9 86 13"/>',
@@ -28,8 +27,7 @@ function fillSelect(id, items, getVal, getLabel, selected) {
   el.innerHTML = '';
   for (const it of items) {
     const opt = document.createElement('option');
-    opt.value = getVal(it);
-    opt.textContent = getLabel(it);
+    opt.value = getVal(it); opt.textContent = getLabel(it);
     if (getVal(it) === selected) opt.selected = true;
     el.appendChild(opt);
   }
@@ -53,16 +51,17 @@ function buildShapes() {
 
 function setShape(key) {
   currentShape = key;
-  document.querySelectorAll('.shape-btn').forEach(b =>
-    b.classList.toggle('active', b.dataset.shape === key));
+  document.querySelectorAll('.shape-btn').forEach(b => b.classList.toggle('active', b.dataset.shape === key));
 
   const s = SHAPES[key];
   const cfg = PARAM_UI[s.param];
-  const slider = $('shapeParam');
-  slider.min = cfg.min; slider.max = cfg.max; slider.step = cfg.step;
-  slider.value = $(cfg.source).value;               // текущее значение активного источника
+  const val = $(cfg.source).value;
+  for (const id of ['shapeParam', 'shapeParamNum']) {
+    const el = $(id); el.min = cfg.min; el.max = cfg.max; el.step = cfg.step; el.value = val;
+  }
   $('shapeParamLabel').textContent = s.riseLabel || cfg.label;
-  slider.dataset.source = cfg.source;
+  $('shapeParamHint').textContent = `до ${cfg.max} ${cfg.unit}`;
+  $('shapeParam').dataset.source = cfg.source;
   recompute();
 }
 
@@ -77,7 +76,6 @@ function syncRoofMaterials(keepColor) {
   const prev = keepColor ? $('roofColor').value : null;
   const has = palette.some(c => c.value === prev);
   fillSelect('roofColor', palette, c => c.value, c => c.label, has ? prev : palette[0].value);
-
   $('stepScreed').value = DATA.roofTypes[type].screedStep;
 }
 
@@ -91,7 +89,22 @@ function buildUI() {
   fillSelect('metalColor', DATA.metalColors, c => c.value, c => c.label, '#363d43');
   fillSelect('roofType', Object.entries(DATA.roofTypes), ([k]) => k, ([, v]) => v.label, 'profileSheet');
   syncRoofMaterials();
+  buildWatermark();
   setShape(currentShape);
+}
+
+function buildWatermark() {
+  const wm = $('watermark');
+  wm.innerHTML = Array.from({ length: 80 }, () => '<span>навеси</span>').join('');
+}
+
+// Связка число ↔ слайдер
+function linkDims() {
+  for (const id of ['length', 'width', 'height', 'shapeParam']) {
+    const range = $(id), numEl = $(id + 'Num');
+    range.addEventListener('input', () => { numEl.value = range.value; recompute(); });
+    numEl.addEventListener('input', () => { range.value = numEl.value; recompute(); });
+  }
 }
 
 // --- Чтение параметров формы ------------------------------------------------
@@ -99,7 +112,7 @@ function readParams() {
   const num = (id) => Number($(id).value);
   return {
     shape: currentShape,
-    length: num('length'), width: num('width'), height: num('height'),
+    length: num('length') * 1000, width: num('width') * 1000, height: num('height'), // м→мм
     roofRise: num('roofRise'), archPercent: num('archPercent'),
     columnDistance: num('columnDistance'), stepFerms: num('stepFerms'), stepScreed: num('stepScreed'),
     post: $('post').value, beam: $('beam').value, ferm: $('ferm').value, screed: $('screed').value,
@@ -143,14 +156,12 @@ let raf;
 function recompute() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {
-    // shapeParam → активный источник (roofRise / archPercent)
     const slider = $('shapeParam');
     if (slider.dataset.source) $(slider.dataset.source).value = slider.value;
 
     const p = readParams();
-    ['length','width','height','columnDistance','stepFerms','stepScreed','deliveryKm']
+    ['columnDistance','stepFerms','stepScreed','deliveryKm']
       .forEach(id => { const o = $('o_' + id); if (o) o.textContent = $(id).value; });
-    $('o_shapeParam').textContent = slider.value;
 
     renderResults(calcEstimate(p));
     updateScene(p, readColors());
@@ -169,30 +180,53 @@ function applyPreset(name) {
   recompute();
 }
 
-// --- Скриншот ---------------------------------------------------------------
+// --- Действия ---------------------------------------------------------------
 function screenshot() {
   const link = document.createElement('a');
   link.download = 'naves.png';
   link.href = $('scene').toDataURL('image/png');
   link.click();
 }
+function toggleDrawer(open) {
+  $('drawer').classList.toggle('open', open);
+  $('drawerOverlay').classList.toggle('open', open);
+}
+function toggleFullscreen() {
+  const el = $('viewport');
+  if (!document.fullscreenElement) el.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+// --- Аккордеоны -------------------------------------------------------------
+function initAccordions() {
+  document.querySelectorAll('.acc-head').forEach(h =>
+    h.addEventListener('click', () => h.parentElement.classList.toggle('open')));
+}
 
 // --- Инициализация ----------------------------------------------------------
 function main() {
   buildUI();
   initScene($('scene'));
+  linkDims();
+  initAccordions();
 
   document.querySelectorAll('#panel input, #panel select').forEach(el => {
-    el.addEventListener('input', recompute);
     el.addEventListener('change', recompute);
+    if (el.type === 'range' || el.type === 'number') el.addEventListener('input', recompute);
   });
   $('roofType').addEventListener('change', () => { syncRoofMaterials(true); recompute(); });
-
-  document.querySelectorAll('.preset').forEach(b =>
-    b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+  document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
 
   $('fitBtn').addEventListener('click', () => fitView(readParams()));
-  $('shotBtn').addEventListener('click', screenshot);
+  $('fullscreenBtn').addEventListener('click', toggleFullscreen);
+  $('detailBtn').addEventListener('click', () => toggleDrawer(true));
+  $('drawerClose').addEventListener('click', () => toggleDrawer(false));
+  $('drawerOverlay').addEventListener('click', () => toggleDrawer(false));
+  $('saveBtn').addEventListener('click', screenshot);
+  $('orderBtn').addEventListener('click', () =>
+    alert('Оформление заказа — демо. Здесь будет форма заявки / отправка расчёта менеджеру.'));
+
+  document.addEventListener('fullscreenchange', () => window.dispatchEvent(new Event('resize')));
 
   recompute();
   setTimeout(() => fitView(readParams()), 60);

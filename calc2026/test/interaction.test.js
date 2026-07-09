@@ -78,6 +78,7 @@ const SIG = () => {
   page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message));
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(700);
+  await page.$$eval('.acc', els => els.forEach(e => e.classList.add('open'))); // раскрыть все секции для теста
 
   const sig = () => page.evaluate(SIG);
   const setRange = async (id, v) => { await page.$eval(id, (el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, v); await page.waitForTimeout(250); };
@@ -86,15 +87,15 @@ const SIG = () => {
   let before, after;
 
   console.log('\n=== ГАБАРИТЫ ===');
-  before = await sig(); await setRange('#length', 12000); after = await sig();
+  before = await sig(); await setRange('#length', 12); after = await sig();
   check(after.sx > before.sx + 3, `Длина 6→12 м: габарит X вырос (${before.sx}→${after.sx})`);
   check(after.price > before.price, `Длина ↑ → цена ↑ (${before.price}→${after.price})`);
-  await setRange('#length', 6000);
+  await setRange('#length', 6);
 
-  before = await sig(); await setRange('#width', 8000); after = await sig();
+  before = await sig(); await setRange('#width', 8); after = await sig();
   check(after.sz > before.sz + 3, `Ширина 4→8 м: габарит Z вырос (${before.sz}→${after.sz})`);
   check(after.price > before.price, `Ширина ↑ → цена ↑ (${before.price}→${after.price})`);
-  await setRange('#width', 4000);
+  await setRange('#width', 4);
 
   before = await sig(); await setRange('#height', 3600); after = await sig();
   check(after.sy > before.sy + 0.8, `Высота столбов 2.4→3.6 м: габарит Y вырос (${before.sy}→${after.sy})`);
